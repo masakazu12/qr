@@ -1,0 +1,487 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'm.shirakawa1204@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidDateStr(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthStr(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isMerchantOwnerDoc(merchantDocData) {
+      return isVerifiedUser() && merchantDocData.ownerEmail == request.auth.token.email;
+    }
+
+    function isMerchantParentOwner(merchantId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/merchants/$(merchantId)) &&
+        get(/databases/$(database)/documents/merchants/$(merchantId)).data.ownerEmail == request.auth.token.email;
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStorefront(data, merchantId) {
+      return data.keys().hasAll(['merchantId', 'name', 'location', 'description', 'activeQrId', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['merchantId', 'name', 'location', 'description', 'activeQrId', 'isActive', 'updatedAt']) &&
+        data.merchantId == merchantId &&
+        isValidId(data.merchantId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.location is string && data.location.size() <= 120 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.activeQrId is string && data.activeQrId.size() <= 64 &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMerchant(data, merchantId) {
+      return data.keys().hasAll([
+          'merchantId', 'name', 'location', 'loginId', 'ownerEmail',
+          'feeRate', 'paymentFeeRate', 'bankName', 'bankBranch',
+          'accountType', 'accountNumber', 'accountHolder', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'merchantId', 'name', 'location', 'loginId', 'ownerEmail',
+          'feeRate', 'paymentFeeRate', 'bankName', 'bankBranch',
+          'accountType', 'accountNumber', 'accountHolder', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.merchantId == merchantId &&
+        isValidId(data.merchantId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.location is string && data.location.size() <= 120 &&
+        data.loginId is string && data.loginId.size() >= 3 && data.loginId.size() <= 64 && data.loginId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 200 &&
+        data.feeRate is number && data.feeRate >= 0 && data.feeRate <= 80 &&
+        data.paymentFeeRate is number && data.paymentFeeRate >= 0 && data.paymentFeeRate <= 20 &&
+        data.bankName is string && data.bankName.size() <= 100 &&
+        data.bankBranch is string && data.bankBranch.size() <= 100 &&
+        data.accountType in ['普通', '当座'] &&
+        data.accountNumber is string && data.accountNumber.size() <= 20 &&
+        data.accountHolder is string && data.accountHolder.size() <= 100 &&
+        data.status in ['active', 'suspended'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQrCode(data, qrId) {
+      return data.keys().hasAll(['qrId', 'merchantId', 'merchantName', 'label', 'isActive', 'issuedAtIso', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['qrId', 'merchantId', 'merchantName', 'label', 'isActive', 'issuedAtIso', 'createdAt', 'updatedAt']) &&
+        data.qrId == qrId &&
+        isValidId(data.qrId) &&
+        isValidId(data.merchantId) &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 120 &&
+        data.label is string && data.label.size() <= 100 &&
+        data.isActive is bool &&
+        data.issuedAtIso is string && data.issuedAtIso.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVideo(data, videoId) {
+      return data.keys().hasAll([
+          'videoId', 'title', 'titleEn', 'titleZh', 'titleKo',
+          'description', 'descriptionEn', 'category', 'price',
+          'durationSec', 'fileSizeMb', 'thumbnailUrl', 'samplePreviewSeconds',
+          'storagePath', 'isPublished', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'videoId', 'title', 'titleEn', 'titleZh', 'titleKo',
+          'description', 'descriptionEn', 'category', 'price',
+          'durationSec', 'fileSizeMb', 'thumbnailUrl', 'samplePreviewSeconds',
+          'storagePath', 'isPublished', 'createdAt', 'updatedAt'
+        ]) &&
+        data.videoId == videoId &&
+        isValidId(data.videoId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.titleEn is string && data.titleEn.size() <= 160 &&
+        data.titleZh is string && data.titleZh.size() <= 160 &&
+        data.titleKo is string && data.titleKo.size() <= 160 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.descriptionEn is string && data.descriptionEn.size() <= 1000 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.price is number && data.price >= 100 && data.price <= 1000000 &&
+        data.durationSec is number && data.durationSec >= 5 && data.durationSec <= 18000 &&
+        data.fileSizeMb is number && data.fileSizeMb >= 1 && data.fileSizeMb <= 10000 &&
+        data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500 &&
+        data.samplePreviewSeconds is number && data.samplePreviewSeconds >= 3 && data.samplePreviewSeconds <= 60 &&
+        data.storagePath is string && data.storagePath.size() <= 300 &&
+        data.isPublished is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccessLog(data, merchantId, logId) {
+      return data.keys().hasAll(['logId', 'qrId', 'merchantId', 'deviceType', 'dateStr', 'monthStr', 'createdAt']) &&
+        data.keys().hasOnly(['logId', 'qrId', 'merchantId', 'deviceType', 'dateStr', 'monthStr', 'createdAt']) &&
+        data.logId == logId &&
+        isValidId(data.logId) &&
+        isValidId(data.qrId) &&
+        data.merchantId == merchantId &&
+        isValidId(data.merchantId) &&
+        data.deviceType in ['iOS', 'Android', 'Desktop'] &&
+        isValidDateStr(data.dateStr) &&
+        isValidMonthStr(data.monthStr) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data, merchantId, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'merchantId', 'merchantName', 'qrId', 'videoId', 'videoTitle',
+          'amount', 'paymentFee', 'platformFee', 'merchantPayout', 'paymentMethod',
+          'status', 'downloadToken', 'downloadCount', 'maxDownloads', 'expiresAtIso',
+          'refundReason', 'dateStr', 'monthStr', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'merchantId', 'merchantName', 'qrId', 'videoId', 'videoTitle',
+          'amount', 'paymentFee', 'platformFee', 'merchantPayout', 'paymentMethod',
+          'status', 'downloadToken', 'downloadCount', 'maxDownloads', 'expiresAtIso',
+          'refundReason', 'dateStr', 'monthStr', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderId == orderId &&
+        isValidId(data.orderId) &&
+        data.merchantId == merchantId &&
+        isValidId(data.merchantId) &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 120 &&
+        isValidId(data.qrId) &&
+        isValidId(data.videoId) &&
+        data.videoTitle is string && data.videoTitle.size() >= 1 && data.videoTitle.size() <= 160 &&
+        data.amount is number && data.amount >= 100 && data.amount <= 1000000 &&
+        data.paymentFee is number && data.paymentFee >= 0 && data.paymentFee <= data.amount &&
+        data.platformFee is number && data.platformFee >= 0 && data.platformFee <= data.amount &&
+        data.merchantPayout is number && data.merchantPayout >= 0 && data.merchantPayout <= data.amount &&
+        (data.paymentFee + data.platformFee + data.merchantPayout == data.amount) &&
+        data.paymentMethod in ['card', 'apple_pay', 'google_pay', 'paypay'] &&
+        data.status in ['paid', 'refunded'] &&
+        data.downloadToken is string && data.downloadToken.size() >= 16 && data.downloadToken.size() <= 128 && data.downloadToken.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.downloadCount is int && data.downloadCount >= 0 && data.downloadCount <= 10 &&
+        data.maxDownloads is int && data.maxDownloads >= 1 && data.maxDownloads <= 10 &&
+        data.expiresAtIso is string && data.expiresAtIso.size() <= 40 &&
+        data.refundReason is string && data.refundReason.size() <= 300 &&
+        isValidDateStr(data.dateStr) &&
+        isValidMonthStr(data.monthStr) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderContact(data, orderId) {
+      return data.keys().hasAll(['orderId', 'merchantId', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['orderId', 'merchantId', 'email', 'createdAt']) &&
+        data.orderId == orderId &&
+        isValidId(data.orderId) &&
+        isValidId(data.merchantId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDownloadLog(data, merchantId, dlId) {
+      return data.keys().hasAll(['dlId', 'orderId', 'merchantId', 'videoId', 'downloadNumber', 'dateStr', 'monthStr', 'createdAt']) &&
+        data.keys().hasOnly(['dlId', 'orderId', 'merchantId', 'videoId', 'downloadNumber', 'dateStr', 'monthStr', 'createdAt']) &&
+        data.dlId == dlId &&
+        isValidId(data.dlId) &&
+        isValidId(data.orderId) &&
+        data.merchantId == merchantId &&
+        isValidId(data.merchantId) &&
+        isValidId(data.videoId) &&
+        data.downloadNumber is int && data.downloadNumber >= 1 && data.downloadNumber <= 10 &&
+        isValidDateStr(data.dateStr) &&
+        isValidMonthStr(data.monthStr) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSettlement(data, settlementId) {
+      return data.keys().hasAll([
+          'settlementId', 'merchantId', 'merchantName', 'merchantOwnerEmail',
+          'periodMonth', 'orderCount', 'refundCount', 'grossSales', 'refundDeduction',
+          'paymentFeeTotal', 'platformFeeTotal', 'netPayout', 'payoutDueDate',
+          'status', 'paidAtIso', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'settlementId', 'merchantId', 'merchantName', 'merchantOwnerEmail',
+          'periodMonth', 'orderCount', 'refundCount', 'grossSales', 'refundDeduction',
+          'paymentFeeTotal', 'platformFeeTotal', 'netPayout', 'payoutDueDate',
+          'status', 'paidAtIso', 'createdAt', 'updatedAt'
+        ]) &&
+        data.settlementId == settlementId &&
+        isValidId(data.settlementId) &&
+        isValidId(data.merchantId) &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 120 &&
+        data.merchantOwnerEmail is string && data.merchantOwnerEmail.size() >= 3 && data.merchantOwnerEmail.size() <= 200 &&
+        isValidMonthStr(data.periodMonth) &&
+        data.orderCount is int && data.orderCount >= 0 &&
+        data.refundCount is int && data.refundCount >= 0 &&
+        data.grossSales is number && data.grossSales >= 0 &&
+        data.refundDeduction is number && data.refundDeduction >= 0 &&
+        data.paymentFeeTotal is number && data.paymentFeeTotal >= 0 &&
+        data.platformFeeTotal is number && data.platformFeeTotal >= 0 &&
+        data.netPayout is number && data.netPayout >= 0 &&
+        isValidDateStr(data.payoutDueDate) &&
+        data.status in ['pending', 'paid'] &&
+        data.paidAtIso is string && data.paidAtIso.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, auditId) {
+      return data.keys().hasAll(['auditId', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['auditId', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        data.auditId == auditId &&
+        isValidId(data.auditId) &&
+        data.actorUid == request.auth.uid &&
+        data.actorEmail == request.auth.token.email &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 64 &&
+        data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 64 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 64 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // 1. Admins Directory
+    // ---------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isBootstrappedAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isBootstrappedAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // 2. Public Storefronts (Zero PII)
+    // ---------------------------------------------------------
+    match /storefronts/{merchantId} {
+      allow get: if isValidId(merchantId);
+      allow list: if resource.data.isActive == true || isAdmin();
+      allow create: if isValidId(merchantId) && isAdmin() && isValidStorefront(incoming(), merchantId) && incoming().updatedAt == request.time;
+      allow update: if isValidId(merchantId) && isValidStorefront(incoming(), merchantId) && isAdmin() && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'location', 'description', 'activeQrId', 'isActive', 'updatedAt']);
+      allow delete: if isValidId(merchantId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // 3. Private Merchants (Contract & Bank Details)
+    // ---------------------------------------------------------
+    match /merchants/{merchantId} {
+      allow get: if isValidId(merchantId) && (isAdmin() || isMerchantOwnerDoc(existing()));
+      allow list: if isAdmin() || isMerchantOwnerDoc(existing());
+      allow create: if isValidId(merchantId) && isAdmin() && isValidMerchant(incoming(), merchantId) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(merchantId) && isValidMerchant(incoming(), merchantId) && isAdmin() &&
+        incoming().merchantId == existing().merchantId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'location', 'loginId', 'ownerEmail', 'feeRate', 'paymentFeeRate',
+          'bankName', 'bankBranch', 'accountType', 'accountNumber', 'accountHolder',
+          'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(merchantId) && isAdmin();
+
+      // 3a. Per-Merchant QR Access Logs (Master Gate)
+      match /access_logs/{logId} {
+        allow get: if isValidId(merchantId) && isValidId(logId) && (isAdmin() || isMerchantParentOwner(merchantId));
+        allow list: if isAdmin() || isMerchantParentOwner(merchantId);
+        allow create: if isValidId(merchantId) && isValidId(logId) &&
+          isValidAccessLog(incoming(), merchantId, logId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/storefronts/$(merchantId)) &&
+          exists(/databases/$(database)/documents/qr_codes/$(incoming().qrId));
+        allow update, delete: if false;
+      }
+
+      // 3b. Per-Merchant Anonymized Orders (Master Gate, Zero Customer PII)
+      match /orders/{orderId} {
+        allow get: if isValidId(merchantId) && isValidId(orderId);
+        allow list: if isAdmin() || isMerchantParentOwner(merchantId);
+        allow create: if isValidId(merchantId) && isValidId(orderId) &&
+          isValidOrder(incoming(), merchantId, orderId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/storefronts/$(merchantId)) &&
+          exists(/databases/$(database)/documents/qr_codes/$(incoming().qrId)) &&
+          exists(/databases/$(database)/documents/videos/$(incoming().videoId)) && (
+            isAdmin() || (
+              incoming().status == 'paid' &&
+              incoming().downloadCount == 0 &&
+              incoming().refundReason == '' &&
+              get(/databases/$(database)/documents/storefronts/$(merchantId)).data.isActive == true &&
+              get(/databases/$(database)/documents/qr_codes/$(incoming().qrId)).data.isActive == true &&
+              get(/databases/$(database)/documents/qr_codes/$(incoming().qrId)).data.merchantId == merchantId &&
+              get(/databases/$(database)/documents/videos/$(incoming().videoId)).data.isPublished == true &&
+              incoming().amount == get(/databases/$(database)/documents/videos/$(incoming().videoId)).data.price
+            )
+          );
+        allow update: if isValidId(merchantId) && isValidId(orderId) &&
+          isValidOrder(incoming(), merchantId, orderId) &&
+          incoming().orderId == existing().orderId &&
+          incoming().merchantId == existing().merchantId &&
+          incoming().videoId == existing().videoId &&
+          incoming().downloadToken == existing().downloadToken &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Tier 1: Admin Refund Action
+            (isAdmin() && existing().status == 'paid' && incoming().status == 'refunded' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'refundReason', 'updatedAt'])) ||
+            // Tier 2: Customer Download Counter Increment (Locked if refunded or max reached)
+            (existing().status == 'paid' &&
+              existing().downloadCount < existing().maxDownloads &&
+              incoming().downloadCount == existing().downloadCount + 1 &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+
+      // 3c. Per-Merchant Download Logs (Master Gate)
+      match /download_logs/{dlId} {
+        allow get: if isValidId(merchantId) && isValidId(dlId) && (isAdmin() || isMerchantParentOwner(merchantId));
+        allow list: if isAdmin() || isMerchantParentOwner(merchantId);
+        allow create: if isValidId(merchantId) && isValidId(dlId) &&
+          isValidDownloadLog(incoming(), merchantId, dlId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/merchants/$(merchantId)/orders/$(incoming().orderId)) &&
+          get(/databases/$(database)/documents/merchants/$(merchantId)/orders/$(incoming().orderId)).data.status == 'paid';
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 4. QR Codes Registry
+    // ---------------------------------------------------------
+    match /qr_codes/{qrId} {
+      allow get: if isValidId(qrId);
+      allow list: if resource.data.isActive == true || isAdmin();
+      allow create: if isValidId(qrId) && isAdmin() && isValidQrCode(incoming(), qrId) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/merchants/$(incoming().merchantId));
+      allow update: if isValidId(qrId) && isValidQrCode(incoming(), qrId) && isAdmin() &&
+        incoming().qrId == existing().qrId &&
+        incoming().merchantId == existing().merchantId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label', 'isActive', 'merchantName', 'updatedAt']);
+      allow delete: if isValidId(qrId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // 5. Video Catalog
+    // ---------------------------------------------------------
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isValidId(videoId) && isAdmin() && isValidVideo(incoming(), videoId) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(videoId) && isValidVideo(incoming(), videoId) && isAdmin() &&
+        incoming().videoId == existing().videoId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'titleEn', 'titleZh', 'titleKo', 'description', 'descriptionEn',
+          'category', 'price', 'durationSec', 'fileSizeMb', 'thumbnailUrl',
+          'samplePreviewSeconds', 'storagePath', 'isPublished', 'updatedAt'
+        ]);
+      allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // 6. Isolated Customer Email PII (Order Contacts)
+    // ---------------------------------------------------------
+    match /order_contacts/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrderContact(incoming(), orderId) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/merchants/$(incoming().merchantId)/orders/$(orderId));
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // 7. Monthly Settlements Ledger
+    // ---------------------------------------------------------
+    match /settlements/{settlementId} {
+      allow get: if isValidId(settlementId) && (isAdmin() || (isVerifiedUser() && existing().merchantOwnerEmail == request.auth.token.email));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.merchantOwnerEmail == request.auth.token.email);
+      allow create: if isValidId(settlementId) && isAdmin() && isValidSettlement(incoming(), settlementId) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/merchants/$(incoming().merchantId));
+      allow update: if isValidId(settlementId) && isValidSettlement(incoming(), settlementId) && isAdmin() &&
+        incoming().settlementId == existing().settlementId &&
+        incoming().merchantId == existing().merchantId &&
+        incoming().periodMonth == existing().periodMonth &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Mark settlement as paid (terminal transition)
+          (existing().status == 'pending' && incoming().status == 'paid' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAtIso', 'updatedAt'])) ||
+          // Action: Recalculate pending settlement totals before payout
+          (existing().status == 'pending' && incoming().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'orderCount', 'refundCount', 'grossSales', 'refundDeduction',
+              'paymentFeeTotal', 'platformFeeTotal', 'netPayout', 'payoutDueDate', 'updatedAt'
+            ]))
+        );
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // 8. Admin Audit Logs (Append-Only)
+    // ---------------------------------------------------------
+    match /audit_logs/{auditId} {
+      allow get: if isValidId(auditId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(auditId) && isAdmin() && isValidAuditLog(incoming(), auditId) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

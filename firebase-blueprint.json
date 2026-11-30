@@ -1,0 +1,328 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator account granting full platform control.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Storefront": {
+      "title": "Storefront",
+      "description": "Publicly readable store display metadata shown to customers scanning an in-store QR code. Contains zero PII or financial contract details.",
+      "type": "object",
+      "properties": {
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "activeQrId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["merchantId", "name", "location", "description", "activeQrId", "isActive", "updatedAt"]
+    },
+    "Merchant": {
+      "title": "Merchant",
+      "description": "Private merchant contract record including fee rates, settlement bank account, and authorized login identity.",
+      "type": "object",
+      "properties": {
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 120 },
+        "loginId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "feeRate": { "type": "number" },
+        "paymentFeeRate": { "type": "number" },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "bankBranch": { "type": "string", "maxLength": 100 },
+        "accountType": { "type": "string", "enum": ["普通", "当座"] },
+        "accountNumber": { "type": "string", "maxLength": 20 },
+        "accountHolder": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "merchantId",
+        "name",
+        "location",
+        "loginId",
+        "ownerEmail",
+        "feeRate",
+        "paymentFeeRate",
+        "bankName",
+        "bankBranch",
+        "accountType",
+        "accountNumber",
+        "accountHolder",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QrCode": {
+      "title": "QrCode",
+      "description": "Issued store-specific QR code mapping to a merchant storefront.",
+      "type": "object",
+      "properties": {
+        "qrId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "label": { "type": "string", "maxLength": 100 },
+        "isActive": { "type": "boolean" },
+        "issuedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["qrId", "merchantId", "merchantName", "label", "isActive", "issuedAtIso", "createdAt", "updatedAt"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Digital video product sold via in-store QR codes.",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "titleZh": { "type": "string", "maxLength": 160 },
+        "titleKo": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "descriptionEn": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 60 },
+        "price": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "fileSizeMb": { "type": "number" },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "samplePreviewSeconds": { "type": "number" },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "videoId",
+        "title",
+        "titleEn",
+        "titleZh",
+        "titleKo",
+        "description",
+        "descriptionEn",
+        "category",
+        "price",
+        "durationSec",
+        "fileSizeMb",
+        "thumbnailUrl",
+        "samplePreviewSeconds",
+        "storagePath",
+        "isPublished",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccessLog": {
+      "title": "AccessLog",
+      "description": "Anonymized QR scan visit event recorded when a customer opens a store video page.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "qrId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceType": { "type": "string", "enum": ["iOS", "Android", "Desktop"] },
+        "dateStr": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "monthStr": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "qrId", "merchantId", "deviceType", "dateStr", "monthStr", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Anonymized video purchase record containing zero customer PII so merchants can view sales metrics safely.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantName": { "type": "string", "maxLength": 120 },
+        "qrId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoTitle": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "number" },
+        "paymentFee": { "type": "number" },
+        "platformFee": { "type": "number" },
+        "merchantPayout": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["card", "apple_pay", "google_pay", "paypay"] },
+        "status": { "type": "string", "enum": ["paid", "refunded"] },
+        "downloadToken": { "type": "string", "minLength": 16, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "downloadCount": { "type": "number" },
+        "maxDownloads": { "type": "number" },
+        "expiresAtIso": { "type": "string", "maxLength": 40 },
+        "refundReason": { "type": "string", "maxLength": 300 },
+        "dateStr": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "monthStr": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderId",
+        "merchantId",
+        "merchantName",
+        "qrId",
+        "videoId",
+        "videoTitle",
+        "amount",
+        "paymentFee",
+        "platformFee",
+        "merchantPayout",
+        "paymentMethod",
+        "status",
+        "downloadToken",
+        "downloadCount",
+        "maxDownloads",
+        "expiresAtIso",
+        "refundReason",
+        "dateStr",
+        "monthStr",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderContact": {
+      "title": "OrderContact",
+      "description": "Strictly isolated customer receipt email PII for re-download link delivery. Admin-only readable; never exposed to merchants.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "merchantId", "email", "createdAt"]
+    },
+    "DownloadLog": {
+      "title": "DownloadLog",
+      "description": "Download audit entry recorded each time a purchased video file is downloaded via its time-limited URL.",
+      "type": "object",
+      "properties": {
+        "dlId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "downloadNumber": { "type": "number" },
+        "dateStr": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "monthStr": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dlId", "orderId", "merchantId", "videoId", "downloadNumber", "dateStr", "monthStr", "createdAt"]
+    },
+    "Settlement": {
+      "title": "Settlement",
+      "description": "Monthly payout calculation and transfer status per merchant.",
+      "type": "object",
+      "properties": {
+        "settlementId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "merchantName": { "type": "string", "maxLength": 120 },
+        "merchantOwnerEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "periodMonth": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "orderCount": { "type": "number" },
+        "refundCount": { "type": "number" },
+        "grossSales": { "type": "number" },
+        "refundDeduction": { "type": "number" },
+        "paymentFeeTotal": { "type": "number" },
+        "platformFeeTotal": { "type": "number" },
+        "netPayout": { "type": "number" },
+        "payoutDueDate": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "status": { "type": "string", "enum": ["pending", "paid"] },
+        "paidAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "settlementId",
+        "merchantId",
+        "merchantName",
+        "merchantOwnerEmail",
+        "periodMonth",
+        "orderCount",
+        "refundCount",
+        "grossSales",
+        "refundDeduction",
+        "paymentFeeTotal",
+        "platformFeeTotal",
+        "netPayout",
+        "payoutDueDate",
+        "status",
+        "paidAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Administrator operation history log for compliance and traceability.",
+      "type": "object",
+      "properties": {
+        "auditId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 64 },
+        "targetType": { "type": "string", "maxLength": 64 },
+        "targetId": { "type": "string", "maxLength": 64 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["auditId", "actorUid", "actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin directory controlling privileged backend operations."
+    },
+    "/storefronts/{merchantId}": {
+      "schema": { "$ref": "#/entities/Storefront" },
+      "description": "Public storefront info loaded by customers scanning in-store QR codes."
+    },
+    "/merchants/{merchantId}": {
+      "schema": { "$ref": "#/entities/Merchant" },
+      "description": "Private merchant contract, bank account, and fee schedule."
+    },
+    "/qr_codes/{qrId}": {
+      "schema": { "$ref": "#/entities/QrCode" },
+      "description": "Store-specific QR code registry."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/Video" },
+      "description": "Video product catalog."
+    },
+    "/merchants/{merchantId}/access_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AccessLog" },
+      "description": "Per-merchant QR access logs."
+    },
+    "/merchants/{merchantId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Per-merchant anonymized order ledger (zero customer PII)."
+    },
+    "/order_contacts/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderContact" },
+      "description": "Isolated customer email PII for receipt delivery (Admin-only read)."
+    },
+    "/merchants/{merchantId}/download_logs/{dlId}": {
+      "schema": { "$ref": "#/entities/DownloadLog" },
+      "description": "Per-merchant video download audit records."
+    },
+    "/settlements/{settlementId}": {
+      "schema": { "$ref": "#/entities/Settlement" },
+      "description": "Monthly payout calculations and transfer ledger."
+    },
+    "/audit_logs/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Admin activity log."
+    }
+  }
+}

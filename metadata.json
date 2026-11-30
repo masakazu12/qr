@@ -1,0 +1,6 @@
+{
+  "name": "ReelQR — 動画QR販売システム",
+  "description": "店内に掲示したQRコードから来店客がその場で動画を購入・ダウンロードでき、取引先ダッシュボードと管理者精算機能を備えた動画QR販売システム。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
